@@ -1,0 +1,33 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+
+# Ray / TensorBoard / Logs
+ray_results/
+*.log
+
+# Generated Outputs: ignore everything in outputs/ by default...
+outputs/*
+
+# ...EXCEPT the final locked model and publication deliverables
+!outputs/corridor_marl_v5_final/
+!outputs/phase2_final_dashboard.png
+!outputs/stress_test/
+
+# Inside stress_test/, ignore generated route & tripinfo XMLs, keep final CSV & chart
+outputs/stress_test/*
+!outputs/stress_test/generalization_results.csv
+!outputs/stress_test/generalization_benchmark.png

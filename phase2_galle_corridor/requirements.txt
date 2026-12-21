@@ -1,0 +1,14 @@
+# Core RL & Deep Learning (pinned to match corridor_marl_v5_final checkpoints)
+torch==2.13.0
+ray[rllib]==2.56.1
+gymnasium==1.2.2
+
+# SUMO Traffic Simulation Interface (automatically installs traci & pettingzoo)
+sumo-rl==1.4.5
+sumolib==1.27.1
+
+# Data Processing, Statistical Verification & Visualization
+numpy==2.5.1
+pandas==3.0.5
+scipy==1.18.0
+matplotlib==3.11.1

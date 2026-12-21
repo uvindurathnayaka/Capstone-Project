@@ -1,36 +1,47 @@
-## 1. Project Overview
-This repository contains the Phase 1 implementation of an AI-driven traffic management system for the Katubedda intersection along the Galle Road corridor in Sri Lanka. The project utilizes Proximal Policy Optimization (PPO) via Ray RLlib to replace rigid Time-of-Day (TOD) signal controllers with a dynamic, state-responsive neural network.
+# Adaptive Traffic Signal Control for Sri Lanka's A2 Galle Road Corridor (RL & Cooperative MARL)
 
-## 2. Environment Architecture
-The simulation environment is built using SUMO (Simulation of Urban MObility) and interfaced with Gymnasium via `sumo-rl`. 
+**Author:** Uvindu Maneesha — Masters of Data Science & Artificial Intelligence, University of Moratuwa
 
-### 2.1 Physical Network Constraints
-* **Topology:** OpenStreetMap (OSM) extracted T-Junction (`cluster_1278003886_50422936`).
-* **Demand Profiling:** Synthetic traffic generation scaled to 14-hour classified counts, strictly adhering to the JICA CoMTrans modal split (Cars 53.2%, 3-Wheelers 21.6%, Motorcycles 11.9%, Buses 9.1%, Trucks 4.2%).
-* **Bus Priority Lane:** A dedicated physical bypass lane was implemented via Netedit, decoupling bus transit from the main traffic light phases to reflect real-world Sri Lankan infrastructure.
+A two-phase Intelligent Transportation Systems (ITS) capstone progressing from single-intersection Reinforcement Learning at Katubedda Junction to full **Glass-Box Cooperative Multi-Agent Reinforcement Learning (MARL)** across a 6.7 km arterial corridor in **SUMO**.
 
-### 2.2 Reinforcement Learning Formulation
-* **Observation Space:** High-resolution matrix containing vehicle density and queue lengths for all incoming arterial edges.
-* **Action Space:** `Discrete(3)` representing target green phases:
-  1. Action 0: Galle Road Dual Green (Northbound/Southbound)
-  2. Action 1: Southbound-Only Phase 
-  3. Action 2: Campus Road Minor Green
-* **Reward Function:** Differential waiting time (`diff-waiting-time`). The agent is penalized for accumulating stationary vehicles and rewarded for discharging queues.
-* * **Control Loop & Real-World Actuation:** The environment executes decisions at a 5-second `delta_time` to mirror the polling rates of standard traffic Programmable Logic Controllers (PLCs). A 15-second `min_green` parameter is enforced purely as an absolute safety floor (accounting for minimum pedestrian clearance and driver startup lost time). However, the PPO agent functions as a fully adaptive, volume-actuated controller: rather than cutting off at 15 seconds, the neural network dynamically extends the green phase (often holding it for 60–120+ seconds during extreme peak hours) to continuously flush heavy arterial platoons on Galle Road until the network reaches equilibrium.
+---
 
-## 3. Baseline Validation
-To accurately measure AI performance, a highly realistic Time-of-Day (TOD) baseline was programmed. The baseline simulates professional Sri Lankan traffic engineering by adapting cycle lengths to peak demand:
-* **0-20 min:** 45s Main Green
-* **20-45 min (Peak):** 90s Main Green extension
-* **45-60 min:** 60s Main Green
+## Project Phases
 
-## 4. Evaluation & Results
-The PPO agent was trained for 80 iterations using the New API Stack in Ray. The resulting policy was benchmarked against the dynamic TOD baseline over a 3,600-second evaluation episode.
+| Phase | Folder | Scope & Architecture | Key Deliverables |
+| :---: | :--- | :--- | :--- |
+| **Phase 1** | [`phase1_katubedda/`](./phase1_katubedda/) | Single-intersection PPO (`sumo-rl` + Ray RLlib) at **Katubedda Junction** (A2 Galle Rd / B204) with OSM/Netedit sanitization, 5-class JICA mixed-fleet demand, and 3-phase Sri Lankan TOD baseline | Calibrated single-junction SUMO network, TOD vs. PPO benchmark, EDA & MDP pipeline |
+| **Phase 2** | [`phase2_galle_corridor/`](./phase2_galle_corridor/) | **6.7 km A2 Galle Road Corridor** (Katubedda → Dehiwala, 6 signalized junctions + Dehiwala Flyover, 341 links) using 6 decentralized PPO agents (`corridor_marl_v5_final` 5+1 Hybrid), 8-feature directional neighbor bus, deployment-only asymmetric PLC caps (`120 s / 45 s / 20 s`), and bounded V2I Emergency Vehicle Preemption (EVP) | Single-point CLI (`main.py`), locked standalone PyTorch `RLModule` checkpoints, statistical proofs, 7-scenario stress test |
 
-**Key Dashboard Insights (See `katubedda_evaluation_dashboard.jpg`):**
-* **Delay Suppression:** The cumulative network delay was reduced from >3.0M vehicle-seconds to ~0.5M vehicle-seconds.
-* **Peak Latency Mitigation:** The fixed-time controller experienced cascading failure, with maximum wait times spiking above 10,000s. The PPO agent established an equilibrium, actively holding peak individual wait times to ~2,000s under identical loads.
-* **Queue Density Optimization:** The queue length probability density shifted leftward, completely eliminating the $P_{99}$ long-tail outliers associated with arterial gridlock.
+---
 
-## 5. Next Steps (Phase 2)
-With the single-junction mathematical foundation verified, the architecture will be scaled to a Multi-Agent Reinforcement Learning (MARL) framework covering the continuous Galle Road corridor up to Dehiwala.
+## Phase 2 Headline Benchmark (`sumo_seed=42`, Uncoordinated TOD vs. `corridor_marl_v5_final`)
+
+* **Mean System Waiting Time:** `−93.36%` (`1,236,556 s → 82,121 s`, Welch $p = 2.6\times10^{-61}$, Cohen's $d = +0.96$)
+* **Mean Stopped Vehicles:** `−60.81%` (`2,059 → 807 veh`), with halted queues reduced across **all 6 junctions simultaneously**
+* **Mean Network Speed:** `+47.96%` (`10.82 → 16.01 km/h`)
+* **Completed Throughput:** `+83.10%` total trips (`2,384 → 4,365`) and `+61.54%` completed ambulances (`13 → 21`)
+* **Unbiased Matched-Cohort Proof ($n=2,320$):** `−20.74%` wait (Wilcoxon $p = 5.58\times10^{-15}$), `−28.63%` matched ambulance wait, `+2,045` extra peak vehicles rescued
+* **Zero-Shot 7-Scenario Generalization:** **7/7 wins** in stopped vehicles (`−31.3%` mean), speed (`+20.4%`), throughput (`+27.0%`), and matched ambulance wait (`−41.3%`)
+
+---
+
+## Quick Start (Phase 2)
+
+```bash
+cd phase2_galle_corridor
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+
+# Verify topology & standalone CPU policy loading
+python main.py sanity
+
+# Reproduce seed=42 TOD vs. MARL benchmark + statistical dashboard
+python main.py pipeline --skip-stress
+
+# Launch live SUMO-GUI demos
+python main.py baseline --gui
+python main.py eval --gui
+```
+
+See [`phase2_galle_corridor/README.md`](./phase2_galle_corridor/README.md) for full methodology, ablation tables, and reproducibility details.
